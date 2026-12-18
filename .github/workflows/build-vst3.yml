@@ -1,0 +1,46 @@
+name: Build RED PIANO VST3
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'CMakeLists.txt'
+      - 'Source/**'
+      - '.github/workflows/build-vst3.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-vst3:
+    runs-on: macos-14
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install CMake
+        run: |
+          brew update
+          brew install cmake
+
+      - name: Configure JUCE project
+        run: cmake -S . -B build -G Xcode -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build VST3
+        run: cmake --build build --config Release --target RED_PIANO_VST3 --parallel 3
+
+      - name: Package VST3
+        run: |
+          mkdir -p dist
+          find build -type d -name '*.vst3' -print -exec ditto -c -k --sequesterRsrc --keepParent {} dist/RED-Piano-VST3.zip \;
+          test -f dist/RED-Piano-VST3.zip
+
+      - name: Upload VST3 artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: RED-Piano-VST3-macOS
+          path: dist/RED-Piano-VST3.zip
+          if-no-files-found: error
+          retention-days: 14
